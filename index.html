@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Битва с ошибками — тетрадь-тренажёр</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #c0a080;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', cursive;
+            padding: 20px;
+        }
+
+        .notebook {
+            position: relative;
+            width: 100%;
+            max-width: 1300px;
+            background: #e8dccc;
+            border-radius: 24px 24px 20px 20px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.3), inset 0 1px 4px rgba(255,255,200,0.8);
+            padding: 20px 20px 30px 20px;
+        }
+
+        .pages-container {
+            position: relative;
+            background: #ebe1e0;
+            border-radius: 16px;
+            box-shadow: inset 0 0 0 2px #f9f0e3, 0 8px 20px rgba(0,0,0,0.2);
+            min-height: 70vh;
+            overflow: hidden;
+        }
+
+        .page {
+            transition: 0.3s ease;
+            background: #fffef7;
+            border-radius: 12px;
+            padding: 32px 28px 40px 48px;
+            position: relative;
+            display: none;
+            width: 100%;
+        }
+
+        .page.active {
+            display: block;
+            animation: pageGlow 0.4s;
+        }
+
+        @keyframes pageGlow {
+            0% { opacity: 0.7; transform: scale(0.98); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* Разлиновка + красная линия полей (общая для обеих страниц) */
+        .notebook-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0.55;
+        }
+
+        .page-content {
+            position: relative;
+            z-index: 5;
+        }
+
+        /* Увеличиваем размер эмодзи везде */
+        .emoji-large, .word, .sentence, .center-title, .result-text, .questions {
+            font-size: 1.7rem;
+        }
+        .word {
+            font-size: 1.7rem;
+        }
+        .inline-word-input {
+            font-size: 1.6rem;
+        }
+        .result-text {
+            font-size: 1.8rem;
+            line-height: 2.2rem;
+        }
+        .questions {
+            font-size: 1.5rem;
+        }
+        .game-title {
+            font-size: 2.6rem;
+        }
+        .hero-line, .instruction {
+            font-size: 1.5rem;
+        }
+        .boat-large {
+            font-size: 2rem;
+            display: inline-block;
+        }
+
+        .game-title {
+            font-size: 2.6rem;
+            text-align: center;
+            color: #2d5f3e;
+            text-shadow: 2px 2px 0 #e9c46a;
+            margin-bottom: 8px;
+        }
+
+        .mirror {
+            display: inline-block;
+            transform: scaleX(-1);
+        }
+
+        .hero-line {
+            text-align: center;
+            background: #fef5e7;
+            display: inline-block;
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 60px;
+            margin: 5px 0;
+            font-weight: bold;
+            line-height: 1.4;
+        }
+
+        .instruction {
+            background: #fff0c0;
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            margin: 12px 0 20px 0;
+            text-align: center;
+        }
+
+        .counter-info {
+            text-align: right;
+            font-size: 1.4rem;
+            background: #ede0c8;
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 40px;
+            margin-bottom: 12px;
+            font-weight: bold;
+        }
+
+        /* Восстановлен исходный стиль предложений: flex, перенос слов целиком */
+        .sentence {
+            margin-bottom: 20px;
+            margin-left: 30px;         /* отодвигаем от красного поля, но не делаем красную строку */
+            line-height: 1.7;
+            font-size: 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 6px 8px;
+            letter-spacing: 0.02em;
+        }
+
+        .word {
+            display: inline-block;
+            cursor: pointer;
+            font-weight: 500;
+            padding: 0 2px;
+            border-radius: 12px;
+            transition: 0.05s linear;
+            background: transparent;
+            white-space: nowrap;
+        }
+
+        .word.editing {
+            background-color: #b0d4ff;
+            border-radius: 12px;
+        }
+
+        .word.fixed {
+            color: #2b8c2b;
+            font-weight: bold;
+            background-color: #e0ffe0;
+            border-radius: 12px;
+        }
+
+        .inline-word-input {
+            font-family: 'Comic Neue', 'Comic Sans MS', monospace;
+            padding: 2px 8px;
+            border: 2px solid #4a90e2;
+            border-radius: 28px;
+            background: #fffacd;
+            font-weight: bold;
+            outline: none;
+            width: auto;
+            min-width: 140px;
+        }
+
+        .game-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 35px 0 15px;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 1.6rem;
+            font-weight: bold;
+            padding: 10px 32px;
+            border: none;
+            border-radius: 48px;
+            background: #ffcd94;
+            box-shadow: 0 5px 0 #b97f2e;
+            cursor: pointer;
+            transition: 0.07s linear;
+            color: #3b2a1f;
+        }
+
+        button:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #b97f2e;
+        }
+
+        .warning-message {
+            background: transparent;
+            color: #d63031;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            padding: 12px;
+            margin: 10px 0;
+        }
+
+        /* Страница результата — тетрадный лист */
+        .result-lines {
+            position: relative;
+            background: transparent;
+            padding: 25px 30px 30px 48px;
+            margin: 20px 0;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" width="100%" height="100%"><path d="M0 20 L200 20" stroke="%238fa0c9" stroke-width="1.2" stroke-dasharray="3 3"/><path d="M0 40 L200 40" stroke="%238fa0c9" stroke-width="0.9"/></svg>');
+            background-repeat: repeat;
+            background-size: 28px 28px;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        .result-text {
+            font-family: 'Caveat', 'Comic Sans MS', cursive;
+            color: #2d3e50;
+        }
+
+        .bold-title {
+            font-weight: bold;
+            font-size: 2rem;
+            text-align: center;
+            margin-bottom: 20px;
+            color: #2d5f3e;
+            text-shadow: 1px 1px 0 #e9c46a;
+        }
+
+        .questions {
+            margin-top: 30px;
+            background: rgba(255,250,210,0.7);
+            padding: 15px 20px;
+            border-radius: 28px;
+        }
+        .questions p {
+            margin: 10px 0;
+        }
+
+        .candy-area {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .candy {
+            position: absolute;
+            font-size: 42px;
+            width: auto;
+            pointer-events: none;
+            animation: floatCandy 6s ease-out forwards;
+            filter: drop-shadow(0 0 3px gold);
+        }
+
+        @keyframes floatCandy {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--tx, 60px), var(--ty, -400px)) rotate(20deg);
+                opacity: 0;
+            }
+        }
+
+        .river-svg {
+            text-align: center;
+            margin: 20px 0 10px;
+        }
+
+        .center-title {
+            text-align: center;
+            font-size: 2rem;
+            font-weight: bold;
+            margin: 20px 0 10px 0;
+            color: #2c3e2f;
+        }
+
+        @media (max-width: 750px) {
+            .sentence, .word, .inline-word-input, .result-text, .questions {
+                font-size: 1.2rem;
+            }
+            .instruction, .hero-line {
+                font-size: 1.1rem;
+            }
+            button {
+                font-size: 1.2rem;
+                padding: 6px 20px;
+            }
+            .page {
+                padding: 20px 16px 30px 32px;
+            }
+            .boat-large {
+                font-size: 1.6rem;
+            }
+            .sentence {
+                margin-left: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="notebook">
+    <svg class="notebook-lines" width="100%" height="100%" viewBox="0 0 1000 1200" preserveAspectRatio="none">
+        <defs>
+            <pattern id="kosaya" patternUnits="userSpaceOnUse" width="32" height="32" patternTransform="rotate(12)">
+                <line x1="0" y1="32" x2="32" y2="0" stroke="#7a8fbf" stroke-width="1.2" stroke-opacity="0.8"/>
+            </pattern>
+            <pattern id="goriz" patternUnits="userSpaceOnUse" width="32" height="24">
+                <line x1="0" y1="24" x2="32" y2="24" stroke="#8fa0c9" stroke-width="0.9"/>
+            </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#goriz)" />
+        <rect width="100%" height="100%" fill="url(#kosaya)" />
+        <line x1="48" y1="0" x2="48" y2="100%" stroke="#e34234" stroke-width="3.5" stroke-dasharray="6 7" />
+        <circle cx="44" cy="18" r="3" fill="#e34234" />
+    </svg>
+
+    <div class="pages-container">
+        <!-- Страница 1: Игра -->
+        <div id="pageGame" class="page active">
+            <div class="page-content">
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                    <div class="counter-info">🏆 Найдено слов с ошибками: <span id="fixedCounter">0</span> / <span id="totalErrorsSpan">20</span></div>
+                </div>
+                <div class="game-title">
+                    <span class="mirror">🤺</span> «Битва с ошибками» 🤺
+                </div>
+                <div class="hero-line">⚔️ Битва с ошибками — бой не простой, но мы победим</div>
+                <div class="hero-line" style="margin-top: -8px;">и грамотность — наш герой! 🎖️</div>
+                <div class="instruction">📝 Ученик написал изложение. Ему надо помочь найти ошибки ✍</div>
+                
+                <div class="center-title" id="titleLine">Рыбя бида. 🐟</div>
+                <div id="textContainer"></div>
+
+                <div class="game-buttons">
+                    <button id="editModeBtn">✏️ Исправить</button>
+                    <button id="checkWorkBtn">✅ Работа проверена</button>
+                </div>
+                <div id="warningArea" style="min-height: 85px;"></div>
+            </div>
+        </div>
+
+        <!-- Страница 2: Результат -->
+        <div id="pageResult" class="page">
+            <div class="page-content">
+                <div style="display: flex; justify-content: space-between;">
+                    <div class="counter-info">✨ Слов исправлено: <span id="resultFixedCounter">0</span> / <span id="resultTotalSpan">20</span></div>
+                </div>
+                <div id="resultMessage" class="result-message" style="font-size:1.7rem; text-align:center; background:#fef0cf; border-radius:48px; padding:15px;"></div>
+                
+                <div class="result-lines">
+                    <div class="bold-title">🌟 Правильное изложение 🌟</div>
+                    <div class="result-text" style="font-family:'Caveat', 'Comic Sans MS', cursive;">
+                        <div style="text-align: center; font-weight: bold; font-size: 2.2rem;">Рыбья беда. 🐟</div>
+                        Осенью мы всей семьёй плыли по реке в лодке. <span class="boat-large">🚤</span><br>
+                        Вдруг заметили на берегу всплески. Подплыли к берегу и увидели много рыбок. Что случилось? Река спала. И рыбки оказались на берегу. Они погибали. Мы быстро начали собирать рыбок в ведро и переносить их в реку.<br>
+                        Так мы спасли сотни маленьких рыбок. 🐟
+                    </div>
+                    
+                    <div class="questions">
+                        <p>📖 <strong>Вопросы к тексту:</strong></p>
+                        <p>1. Почему текст так назвали?</p>
+                        <p>2. В какое время года происходили события?</p>
+                        <p>3. Почему рыбки оказались на берегу?</p>
+                        <p>4. Как вы оцениваете поступок героев произведения?</p>
+                    </div>
+                </div>
+                
+                <div id="candyContainer" class="candy-area"></div>
+                <div class="river-svg">
+                    <svg width="280" height="90" viewBox="0 0 300 70" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10,40 Q60,20 110,40 T210,40 T290,35" stroke="#2c7da0" stroke-width="5" fill="none" stroke-linecap="round"/>
+                        <path d="M10,48 Q65,30 115,48 T215,48 T290,42" stroke="#61a5c2" stroke-width="3" fill="none"/>
+                        <circle cx="60" cy="30" r="3" fill="#ffb703" />
+                        <circle cx="150" cy="28" r="4" fill="#fb8500" />
+                        <circle cx="230" cy="33" r="3" fill="#ffb703" />
+                        <text x="120" y="68" font-size="14" fill="#2c3e50" font-weight="bold">🐟 спасение рыб 🐟</text>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ----- СПИСОК СЛОВ С ОШИБКАМИ (20 слов) -----
+    const errorWordPairs = [
+        { wrong: "Рыбя", correct: "Рыбья" },
+        { wrong: "бида.", correct: "беда." },
+        { wrong: "Осеню", correct: "Осенью" },
+        { wrong: "семёй", correct: "семьёй" },
+        { wrong: "порике", correct: "по реке" },
+        { wrong: "влотке.", correct: "в лодке." },
+        { wrong: "набирегу", correct: "на берегу" },
+        { wrong: "кберигу", correct: "к берегу" },
+        { wrong: "што", correct: "Что" },
+        { wrong: "Рика", correct: "Река" },
+        { wrong: "рыпки", correct: "рыбки" },
+        { wrong: "наберегу.", correct: "на берегу." },
+        { wrong: "ани", correct: "Они" },
+        { wrong: "начяли", correct: "начали" },
+        { wrong: "собират", correct: "собирать" },
+        { wrong: "введро", correct: "в ведро" },
+        { wrong: "перенасить", correct: "переносить" },
+        { wrong: "вреку.", correct: "в реку." },
+        { wrong: "спосли", correct: "спасли" },
+        { wrong: "маленких", correct: "маленьких" }
+    ];
+    const TOTAL_ERRORS = errorWordPairs.length; // 20
+
+    let wordItems = [];
+    let fixedCount = 0;
+    let editMode = false;
+
+    const fixedSpan = document.getElementById('fixedCounter');
+    const totalSpan = document.getElementById('totalErrorsSpan');
+    const resultFixedSpan = document.getElementById('resultFixedCounter');
+    const resultTotalSpan = document.getElementById('resultTotalSpan');
+    const warningDiv = document.getElementById('warningArea');
+    const textContainer = document.getElementById('textContainer');
+    const titleLine = document.getElementById('titleLine');
+
+    function updateCounters() {
+        fixedSpan.innerText = fixedCount;
+        totalSpan.innerText = TOTAL_ERRORS;
+        if (resultFixedSpan) resultFixedSpan.innerText = fixedCount;
+        if (resultTotalSpan) resultTotalSpan.innerText = TOTAL_ERRORS;
+    }
+
+    function showMessage(text, isError = true) {
+        warningDiv.innerHTML = `<div class="warning-message">${text}</div>`;
+        setTimeout(() => {
+            if (warningDiv.firstChild) warningDiv.innerHTML = '';
+        }, 2500);
+    }
+
+    function startEdit(span, wordInfo) {
+        if (!editMode) {
+            showMessage("📖 Сначала нажми «Исправить», чтобы стать учителем!");
+            return false;
+        }
+        if (wordInfo.isFixed) {
+            showMessage("✅ Это слово уже исправлено! Молодец.");
+            return false;
+        }
+        if (span.textContent === wordInfo.correctText) {
+            showMessage("✨ В этом слове нет ошибки!");
+            return false;
+        }
+        return true;
+    }
+
+    function createEditor(span, wordInfo) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = span.textContent;
+        input.className = 'inline-word-input';
+        input.style.width = Math.max(140, wordInfo.correctText.length * 18) + 'px';
+        const parent = span.parentNode;
+        const wrapper = document.createElement('span');
+        wrapper.appendChild(input);
+        parent.replaceChild(wrapper, span);
+        input.focus();
+        input.select();
+
+        const finish = () => {
+            const newValue = input.value.trim();
+            if (newValue === wordInfo.correctText) {
+                const newSpan = document.createElement('span');
+                newSpan.className = 'word fixed';
+                newSpan.textContent = wordInfo.correctText;
+                newSpan.addEventListener('click', (e) => {
+                    showMessage("🎉 Слово уже исправлено!");
+                });
+                wrapper.parentNode.replaceChild(newSpan, wrapper);
+                if (!wordInfo.isFixed) {
+                    wordInfo.isFixed = true;
+                    fixedCount++;
+                    updateCounters();
+                }
+                showMessage(`✅ Верно! Слово "${wordInfo.correctText}" исправлено.`, false);
+            } else {
+                showMessage(`❌ Неправильно. Правильное слово: "${wordInfo.correctText}". Попробуй ещё раз.`);
+                const oldSpan = document.createElement('span');
+                oldSpan.className = 'word';
+                oldSpan.textContent = wordInfo.originalWrong;
+                oldSpan.addEventListener('click', (e) => {
+                    if (startEdit(oldSpan, wordInfo)) createEditor(oldSpan, wordInfo);
+                });
+                wrapper.parentNode.replaceChild(oldSpan, wrapper);
+            }
+        };
+
+        input.addEventListener('blur', finish);
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                finish();
+            }
+        });
+    }
+
+    const fullMistakeText = [
+        "Рыбя бида. 🐟",
+        "Осеню мы всей семёй плыли порике влотке. 🚤",
+        "Вдруг заметили набирегу всплески. Подплыли кберигу и увидели много рыбок. што случилось? Рика спа́ла. И рыпки оказались наберегу. ани погибали. Мы быстро начяли собират рыбок введро и перенасить их вреку. 🏃",
+        "Так мы спосли сотни маленких рыбок. 🐟"
+    ];
+
+    function splitWords(line) {
+        return line.split(/(\s+)/).filter(part => part.trim().length > 0);
+    }
+
+    function renderGame() {
+        textContainer.innerHTML = '';
+        wordItems = [];
+        fixedCount = 0;
+        updateCounters();
+
+        // Заголовок
+        titleLine.innerHTML = '';
+        const titleWords = splitWords(fullMistakeText[0]);
+        for (let i = 0; i < titleWords.length; i++) {
+            const wordText = titleWords[i];
+            const errorPair = errorWordPairs.find(pair => pair.wrong === wordText);
+            if (errorPair) {
+                const span = document.createElement('span');
+                span.className = 'word';
+                span.textContent = wordText;
+                const wordInfo = {
+                    domElement: span,
+                    correctText: errorPair.correct,
+                    isFixed: false,
+                    originalWrong: wordText
+                };
+                span.addEventListener('click', (e) => {
+                    if (startEdit(span, wordInfo)) createEditor(span, wordInfo);
+                });
+                titleLine.appendChild(span);
+                wordItems.push(wordInfo);
+            } else {
+                const plainSpan = document.createElement('span');
+                plainSpan.className = 'word';
+                plainSpan.textContent = wordText;
+                plainSpan.style.cursor = 'default';
+                plainSpan.addEventListener('click', (e) => {
+                    if (editMode) showMessage("✨ В этом слове нет ошибки!");
+                });
+                titleLine.appendChild(plainSpan);
+            }
+            if (i !== titleWords.length - 1) titleLine.appendChild(document.createTextNode(' '));
+        }
+
+        // Остальные строки
+        for (let lineIdx = 1; lineIdx < fullMistakeText.length; lineIdx++) {
+            const line = fullMistakeText[lineIdx];
+            const words = splitWords(line);
+            const sentenceDiv = document.createElement('div');
+            sentenceDiv.className = 'sentence';
+            for (let i = 0; i < words.length; i++) {
+                const wordText = words[i];
+                const errorPair = errorWordPairs.find(pair => pair.wrong === wordText);
+                if (errorPair) {
+                    const span = document.createElement('span');
+                    span.className = 'word';
+                    span.textContent = wordText;
+                    const wordInfo = {
+                        domElement: span,
+                        correctText: errorPair.correct,
+                        isFixed: false,
+                        originalWrong: wordText
+                    };
+                    span.addEventListener('click', (e) => {
+                        if (startEdit(span, wordInfo)) createEditor(span, wordInfo);
+                    });
+                    sentenceDiv.appendChild(span);
+                    wordItems.push(wordInfo);
+                } else {
+                    const plainSpan = document.createElement('span');
+                    plainSpan.className = 'word';
+                    plainSpan.textContent = wordText;
+                    plainSpan.style.cursor = 'default';
+                    plainSpan.addEventListener('click', (e) => {
+                        if (editMode) showMessage("✨ В этом слове нет ошибки!");
+                    });
+                    sentenceDiv.appendChild(plainSpan);
+                }
+                if (i !== words.length - 1) sentenceDiv.appendChild(document.createTextNode(' '));
+            }
+            textContainer.appendChild(sentenceDiv);
+        }
+    }
+
+    document.getElementById('editModeBtn').addEventListener('click', () => {
+        editMode = true;
+        showMessage("🔍 Режим исправления ошибок включён.<br>Нажимай на слова с ошибками и исправляй их!");
+    });
+
+    document.getElementById('checkWorkBtn').addEventListener('click', () => {
+        let newFixed = 0;
+        for (let w of wordItems) {
+            if (w.isFixed) newFixed++;
+        }
+        fixedCount = newFixed;
+        updateCounters();
+
+        if (fixedCount === TOTAL_ERRORS) {
+            document.getElementById('pageGame').classList.remove('active');
+            document.getElementById('pageResult').classList.add('active');
+            const resultMsgDiv = document.getElementById('resultMessage');
+            resultMsgDiv.innerHTML = "🚩 Изложение проверено, все ошибки найдены — это большое достижение!<br>Так держать! 👍";
+            startCandyAnimation();
+        } else {
+            showMessage("🚨 Внимание! Опасность получить оценку «2»! Найди ещё ошибки!");
+        }
+    });
+
+    let candyInterval = null;
+    function startCandyAnimation() {
+        const container = document.getElementById('candyContainer');
+        container.innerHTML = '';
+        const candies = ['🍬', '🍭', '🍬', '🍭', '🍬', '🍭', '🍫', '🍬', '🍭'];
+        
+        function addCandy() {
+            const candy = document.createElement('div');
+            candy.className = 'candy';
+            candy.innerHTML = candies[Math.floor(Math.random() * candies.length)];
+            const startX = Math.random() * container.clientWidth;
+            const startY = container.clientHeight + 20;
+            const tx = (Math.random() - 0.5) * 300;
+            const ty = - (Math.random() * 500 + 200);
+            candy.style.left = startX + 'px';
+            candy.style.top = startY + 'px';
+            candy.style.setProperty('--tx', tx + 'px');
+            candy.style.setProperty('--ty', ty + 'px');
+            candy.style.animationDuration = 3 + Math.random() * 5 + 's';
+            container.appendChild(candy);
+            setTimeout(() => { if (candy && candy.remove) candy.remove(); }, 6000);
+        }
+        
+        for (let i = 0; i < 60; i++) {
+            setTimeout(() => addCandy(), i * 80);
+        }
+        
+        if (candyInterval) clearInterval(candyInterval);
+        candyInterval = setInterval(() => {
+            if (!document.getElementById('pageResult').classList.contains('active')) {
+                clearInterval(candyInterval);
+                return;
+            }
+            addCandy();
+        }, 600);
+    }
+
+    renderGame();
+    updateCounters();
+</script>
+</body>
+</html>
